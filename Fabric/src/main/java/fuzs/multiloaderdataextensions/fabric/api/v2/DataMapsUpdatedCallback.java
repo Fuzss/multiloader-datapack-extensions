@@ -16,7 +16,8 @@ import net.minecraft.util.profiling.ProfilerFiller;
 
 /**
  * Callback fired when the data maps of a registry have either been
- * {@linkplain UpdateCause#CLIENT_SYNC synced to the client} or
+ * {@linkplain UpdateCause#CLIENT_SYNC synced to the client},
+ * {@linkplain UpdateCause#CLIENT_DEFAULT reset to their client-side defaults} or
  * {@linkplain UpdateCause#SERVER_RELOAD reloaded on the server}. This is the Fabric equivalent of NeoForge's
  * {@code DataMapsUpdatedEvent}.
  * <p>
@@ -26,12 +27,7 @@ import net.minecraft.util.profiling.ProfilerFiller;
  */
 @FunctionalInterface
 public interface DataMapsUpdatedCallback {
-    Event<DataMapsUpdatedCallback> EVENT = EventFactory.createArrayBacked(DataMapsUpdatedCallback.class,
-            callbacks -> (HolderLookup.Provider registryAccess, Registry<?> registry, UpdateCause cause) -> {
-                for (DataMapsUpdatedCallback callback : callbacks) {
-                    callback.onDataMapsUpdated(registryAccess, registry, cause);
-                }
-            });
+    Event<DataMapsUpdatedCallback> EVENT = EventFactory.create(DataMapsUpdatedCallback.class);
 
     /**
      * @param registryAccess {@return a registry access}
@@ -48,6 +44,11 @@ public interface DataMapsUpdatedCallback {
          *         any {@linkplain Connection#isMemoryConnection() in-memory} connections.
          */
         CLIENT_SYNC,
+        /**
+         * The data maps have been reset to their client-side defaults because the server does not support syncing
+         * them.
+         */
+        CLIENT_DEFAULT,
         /**
          * The data maps have been reloaded on the server.
          *

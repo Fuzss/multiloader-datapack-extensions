@@ -22,15 +22,12 @@ public class MultiloaderDataExtensionsNeoForge {
     private static void registerLoadingHandlers(IEventBus eventBus) {
         eventBus.addListener((final GatherDataEvent.Client event) -> {
             // Set only the major version here to stay compatible across different minor Minecraft versions.
-            event.getGenerator()
-                    .addProvider(true,
-                            new PackMetadataGenerator(event.getGenerator()
-                                    .getPackOutput()).add(PackMetadataSection.SERVER_TYPE,
-                                    new PackMetadataSection(Component.literal(event.getModContainer()
-                                            .getModInfo()
-                                            .getDescription()),
-                                            PackFormat.of(DetectedVersion.BUILT_IN.packVersion(PackType.SERVER_DATA)
-                                                    .major()).minorRange())));
+            event.addProvider(output -> new PackMetadataGenerator(output).add(PackMetadataSection.SERVER_TYPE,
+                    new PackMetadataSection(Component.literal(event.getModContainer()
+                            .getModInfo()
+                            .getDescription()),
+                            PackFormat.of(DetectedVersion.BUILT_IN.packVersion(PackType.SERVER_DATA)
+                                    .major()).minorRange())));
         });
     }
 }

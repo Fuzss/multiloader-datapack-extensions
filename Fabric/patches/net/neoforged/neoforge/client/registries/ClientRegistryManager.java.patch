@@ -1,9 +1,10 @@
 --- a/net/neoforged/neoforge/client/registries/ClientRegistryManager.java
 +++ b/net/neoforged/neoforge/client/registries/ClientRegistryManager.java
-@@ -22,14 +22,10 @@
+@@ -30,17 +30,12 @@
  import net.minecraft.network.chat.MutableComponent;
  import net.minecraft.resources.Identifier;
  import net.minecraft.resources.ResourceKey;
+-import net.neoforged.fml.ModLoader;
 -import net.neoforged.neoforge.common.NeoForge;
 -import net.neoforged.neoforge.network.handling.IPayloadContext;
  import net.neoforged.neoforge.network.payload.KnownRegistryDataMapsPayload;
@@ -11,13 +12,25 @@
  import net.neoforged.neoforge.network.payload.RegistryDataMapSyncPayload;
 -import net.neoforged.neoforge.registries.BaseMappedRegistry;
  import net.neoforged.neoforge.registries.RegistryManager;
+ import net.neoforged.neoforge.registries.datamaps.AdvancedDataMapType;
+ import net.neoforged.neoforge.registries.datamaps.DataMapType;
 -import net.neoforged.neoforge.registries.datamaps.DataMapsUpdatedEvent;
  import org.jetbrains.annotations.ApiStatus;
  import org.slf4j.Logger;
  
-@@ -37,23 +33,19 @@
- public class ClientRegistryManager {
-     private static final Logger LOGGER = LogUtils.getLogger();
+@@ -51,6 +46,7 @@
+ 
+     private ClientRegistryManager() {}
+ 
++    /*
+     @Override
+     public void postNewRegistryEvent() {
+         super.postNewRegistryEvent();
+@@ -103,24 +99,22 @@
+         BuiltInClientRegistries.REGISTRY.keySet().stream().sorted(Identifier::compareNamespaced).forEach(ordered::add);
+         return ordered;
+     }
++    */
  
 -    public static <R> void handleDataMapSync(final RegistryDataMapSyncPayload<R> payload, final IPayloadContext context) {
 -        context.enqueueWork(() -> {
@@ -41,10 +54,11 @@
  
 -    public static void handleKnownDataMaps(final KnownRegistryDataMapsPayload payload, final IPayloadContext context) {
 +    public static void handleKnownDataMaps(final KnownRegistryDataMapsPayload payload, final net.fabricmc.fabric.api.client.networking.v1.ClientConfigurationNetworking.Context context) {
++        fuzs.multiloaderdataextensions.fabric.impl.registries.datamaps.DataMapSyncHelper.markServerDataMapSupport();
          record MandatoryEntry(ResourceKey<? extends Registry<?>> registry, Identifier id) {}
          final Set<MandatoryEntry> ourMandatory = new HashSet<>();
          RegistryManager.getDataMaps().forEach((reg, values) -> values.values().forEach(attach -> {
-@@ -94,12 +86,12 @@
+@@ -161,19 +155,19 @@
                  }
              }
  
@@ -57,5 +71,37 @@
          RegistryManager.getDataMaps().forEach((key, vals) -> known.put(key, vals.keySet()));
 -        context.reply(new KnownRegistryDataMapsReplyPayload(known));
 +        context.responseSender().sendPacket(new KnownRegistryDataMapsReplyPayload(known));
+     }
+ 
+     public static void applyDataMapClientDefaults(RegistryAccess registryAccess) {
+         RegistryManager.getDataMaps().forEach((registryKey, types) -> {
+-            BaseMappedRegistry<?> registry = (BaseMappedRegistry<?>) registryAccess.lookupOrThrow(registryKey);
+-            registry.getDataMaps().clear();
++            Registry<?> registry = registryAccess.lookupOrThrow(registryKey);
++            fuzs.multiloaderdataextensions.fabric.impl.registries.datamaps.DataMapSyncHelper.getDataMaps((Registry) registry).clear();
+ 
+             for (DataMapType<?, ?> type : types.values()) {
+                 if (type instanceof AdvancedDataMapType<?, ?, ?> advType) {
+@@ -181,12 +175,12 @@
+                 }
+             }
+ 
+-            NeoForge.EVENT_BUS.post(new DataMapsUpdatedEvent(registryAccess, registry, DataMapsUpdatedEvent.UpdateCause.CLIENT_DEFAULT));
++            fuzs.multiloaderdataextensions.fabric.impl.registries.datamaps.DataMapSyncHelper.fireClientDefaults(registryAccess, registry);
+         });
+     }
+ 
+     @SuppressWarnings("unchecked")
+-    private static <R, T> void applyDataMapClientDefaults(BaseMappedRegistry<?> registry, AdvancedDataMapType<R, T, ?> type) {
++    private static <R, T> void applyDataMapClientDefaults(Registry<?> registry, AdvancedDataMapType<R, T, ?> type) {
+         Consumer<BiConsumer<ResourceKey<R>, T>> clientDefaults = type.getClientDefaults();
+         if (clientDefaults == null) {
+             return;
+@@ -194,6 +188,6 @@
+ 
+         Map<ResourceKey<R>, T> values = new IdentityHashMap<>();
+         clientDefaults.accept(values::put);
+-        ((BaseMappedRegistry<R>) registry).getDataMaps().put(type, Collections.unmodifiableMap(values));
++        fuzs.multiloaderdataextensions.fabric.impl.registries.datamaps.DataMapSyncHelper.getDataMaps((Registry) registry).put(type, Collections.unmodifiableMap(values));
      }
  }

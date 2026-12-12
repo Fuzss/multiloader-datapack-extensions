@@ -1,9 +1,6 @@
-import fuzs.multiloader.extension.mod
-import fuzs.multiloader.extension.packageName
 import fuzs.multiloader.vendoredsources.CheckVendoredSourcesTask
 import fuzs.multiloader.vendoredsources.SourceSpec
 import fuzs.multiloader.vendoredsources.SyncVendoredSourcesTask
-import org.gradle.api.artifacts.VersionCatalogsExtension
 
 plugins {
     id("fuzs.multiloader.multiloader-convention-plugins-fabric")
@@ -33,20 +30,16 @@ multiloader {
     }
 }
 
-val neoforgeSourceVersion: String = extensions.getByType<VersionCatalogsExtension>()
-    .named("sharedLibs")
-    .findVersion("neoforge.version")
-    .get()
-    .requiredVersion
+val neoforgeSourceVersion: String = libs.versions.neoforge.get()
 
-// Relocation target for the vendored NeoForge sources, derived from the mod group instead of hardcoded.
-val vendoredPackagePrefix = "${mod.group}.${packageName}.neoforge"
+// Relocation target for the vendored NeoForge sources, derived from the project group and name instead of hardcoded.
+val vendoredPackagePrefix = "${project.group}.${project.name.lowercase()}.neoforge"
 
 repositories {
     maven("https://maven.neoforged.net/releases/") {
         name = "NeoForge"
         content {
-            includeGroup("net.neoforged")
+            includeGroupAndSubgroups("net.neoforged")
         }
     }
 }

@@ -82,8 +82,8 @@ SourceSpec(
 )
 ```
 
-The relocation target is derived from the mod, never hardcoded:
-`"${mod.group}.${packageName}.neoforge"`.
+The relocation target is derived from the project group and name, never hardcoded:
+`"${project.group}.${project.name.lowercase()}.neoforge"`.
 
 To add another upstream source (e.g. FML or Minecraft Forge), add a `SourceSpec` with its own
 `packageRoot`/`relocateTo`/`sourcesJar` and reference it by `name` in the manifest.
@@ -216,8 +216,9 @@ sync/check to confirm.
 
 ### Update the upstream version
 
-1. Bump `neoforge.version` in the shared version catalog (this is the version the `SourceSpec.version` in
-   `Fabric/build.gradle.kts` reads).
+1. Bump `neoforge` in `gradle/libs.versions.toml` (this is the version the `SourceSpec.version` in
+   `Fabric/build.gradle.kts` reads). The pin is independent of the `sharedLibs` platform catalog and must
+   resolve to a published `:sources` artifact.
 2. `./gradlew :Fabric:syncVendoredSources`
 3. Read the output:
    - If a patch no longer applies, the task aborts and prints the raw `patch` output; resolve the conflict

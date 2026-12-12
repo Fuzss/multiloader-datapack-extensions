@@ -21,14 +21,42 @@ The Fabric module vendors a subset of upstream loader classes (relocated) and ke
 ./gradlew :Fabric:spotlessJavaCheck        # formatting / unused imports
 ```
 
-Java version comes from the `sharedLibs` version catalog (`java` key); the NeoForge version comes from
-`neoforge.version` in the same catalog.
+Java version (`java` key) and platform versions come from the `sharedLibs` version catalog; the checkout's own
+catalog (`libs`, `gradle/libs.versions.toml`) pins only the vendored upstream source — see "Version catalog"
+below.
+
+## Version catalog
+
+Two version catalogs are in play, and they are deliberately independent:
+
+- `sharedLibs` — the shared `sharedcatalogs` version-catalog repository, one catalog per Minecraft branch,
+  selected through `project.libs` in `gradle.properties`. It carries the **platform** versions (NeoForge,
+  Fabric API, Mixin, …) and the Java toolchain version.
+- `libs` — this checkout's `gradle/libs.versions.toml`. It pins only the **vendored upstream source**. The pin
+  is independent of both the platform version and the Minecraft version on purpose: a vendored source may stay
+  on an older build — even one published for another Minecraft version — until upstream publishes a build for
+  the target.
+
+| key | source artifacts | refresh from |
+| --- | --- | --- |
+| `neoforge` | `net.neoforged:neoforge:<version>:sources` | the NeoForge Maven versions API `https://maven.neoforged.net/api/maven/versions/releases/net/neoforged/neoforge`: the highest `<mc>.*` build (e.g. `26.3.0.118`), or the GitHub Packages PR build for an unreleased Minecraft version |
+
+Rules:
+
+- A pin moves only once the matching `:sources` artifact exists. Then run the owning module's
+  `syncVendoredSources` and review the resulting `patches/lock` and patch delta; `checkVendoredSources` is part
+  of every module's `check`.
+- The local key drops the shared catalog's `-version` suffix (`neoforge-version` → `neoforge`).
+- Never put platform versions or `*-min` floors in the local catalog. The `NeoForge` module keeps resolving its
+  platform from `sharedLibs`; the vendored pin is not a substitute for it.
+- Do not bump a pin merely because the shared catalog moved. Decoupling the vendored sources from the platform
+  version is exactly what the local pins are for.
 
 ## Vendored upstream sources (Fabric)
 
 Vendored classes live under `Fabric/src/main/java/fuzs/multiloaderdataextensions/fabric/neoforge/**`,
 relocated from `net.neoforged.neoforge.*` to `fuzs.multiloaderdataextensions.fabric.neoforge.*`. The
-relocation target is derived from the mod group (`mod.group` / `packageName`), never hardcoded.
+relocation target is derived from the project group and name (`project.group` / `project.name`), never hardcoded.
 
 The sync is driven by `buildSrc` (`fuzs.multiloader.vendoredsources` package) and configured in
 `Fabric/build.gradle.kts` as a
@@ -66,6 +94,11 @@ Patches are authored against pristine upstream and stored at the full upstream p
 - **Do not add imports.** Reference relocated/helper types fully-qualified instead.
 - **Do not make javadoc/comment-only changes.** Dangling `@link`/`@value` warnings are acceptable.
 - Only **remove** imports for types that do not exist on the target platform.
+- **Do not include pointless/equivalent rewrites, and do not delete what merely became unused.** Only patch
+  what differs semantically: do not rewrite `Collections.unmodifiableList(...)` to `List.copyOf(...)`, add a
+  `this.` qualifier upstream does not have, or delete a field, `final`, singleton instance or import of a type
+  that still exists just because the surviving code no longer uses it. Dead declarations stay; the patch shows
+  only the real divergence.
 - **Prefer adding methods/classes (shims) over patching upstream call sites.** Adding is more stable than
   patching. Examples already in use:
   - `owned` shim `.../neoforge/resource/ContextAwareReloadListener.java` lets `DataMapLoader` keep `extends
